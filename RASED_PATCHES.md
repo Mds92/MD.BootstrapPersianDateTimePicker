@@ -92,7 +92,7 @@ the sources, are identical on Windows and Linux. CI fails if the committed `dist
 
 ## Built files
 
-SHA-256 of `dist/` as built on 2026-12-09 from `6ebed8f` plus patch 7 (not yet committed; the
+SHA-256 of `dist/` as built on 2026-12-09 from commit `d519312` (patch 7; the
 CSS is unchanged since `553d677`). CI rebuilds on Linux and fails if the JS or CSS differ.
 
 | File | SHA-256 |
