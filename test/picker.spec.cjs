@@ -42,6 +42,8 @@ async function errors(page) {
   return page.evaluate(() => window.pageErrors);
 }
 
+const T_events = log => log.filter(e => !e.startsWith('change:'));
+
 async function clickDay(page, id, dayNumber) {
   await page.evaluate(({ id, dayNumber }) => {
     T.tip(id).querySelector(`td[data-day][data-number="${dayNumber}"]`).click();
@@ -188,6 +190,29 @@ test.describe('Event listeners', () => {
     await page.waitForFunction(() => (T.log.a || []).includes('hidden'), null, { timeout: 3000 }).catch(() => null);
     await page.waitForTimeout(300);
     expect(await page.inputValue('#a_value')).toBe('2025-10-02');
+    expect(await errors(page)).toEqual([]);
+  });
+
+  test('a calendar closed while it was still opening opens and stays open next time', async ({ page }) => {
+    // Bootstrap sets its popover's hover flag to false when the opening transition ends. A day
+    // chosen during that transition hid the popover first, the flag stayed false, and the next
+    // opening of the same picker hid itself the moment it was shown (Rased range filters: choose
+    // a "from" day quickly, then a "to" day, then reopen "from").
+    await makeReady(page, 'a');
+    await page.evaluate(() => {
+      T.log.a = [];
+      document.getElementById('a').click();
+      requestAnimationFrame(() => T.tip('a').querySelector('td[data-day][data-number="14040710"]').click());
+    });
+    await page.waitForFunction(() => T.log.a.includes('hidden'));
+    expect(await page.inputValue('#a_value')).toBe('2025-10-02');
+    // One opening and one closing; the closing waits for the opening to finish.
+    expect(T_events(await page.evaluate(() => T.log.a))).toEqual(['show', 'shown', 'hide', 'hidden']);
+    await page.waitForTimeout(300);
+    await open(page, 'a');
+    await page.waitForTimeout(500);
+    expect(await visiblePopovers(page)).toBe(1);
+    expect(await page.evaluate(() => T.log.a.filter(e => e === 'hide'))).toEqual([]);
     expect(await errors(page)).toEqual([]);
   });
 

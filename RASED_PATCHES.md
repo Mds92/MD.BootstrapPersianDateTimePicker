@@ -56,6 +56,14 @@ build. Run the suite against the upstream files to see it (see **Checking a patc
    longer starts in watch mode (`npm run webpack` never exited, so it could not run in CI;
    `npm run webpackwatch` keeps the old behaviour), and the banner reports the real version
    instead of `4.4.0`.
+7. **Closing while the calendar is still opening.** Choosing a day (or any other hide) during
+   the fade-in called Bootstrap's `hide()` while the popover was not yet shown, which Bootstrap
+   ignores apart from its hover state; its show-complete callback then set `_isHovered = false`,
+   so the *next* opening closed itself as soon as it finished. The picker now records the hide
+   and runs it right after `shown` (a microtask later, once Bootstrap has finished), skips the
+   content refresh that would re-show the popover meanwhile, and a new `show()` cancels it.
+   Found in Rased on 2026-12-09 (a date filter that closed itself on the second opening).
+   Test: *a calendar closed while it was still opening opens and stays open next time*.
 
 Guards that pass on both builds and must keep passing: Nowruz and leap Esfand conversion and
 month length in six time zones (Tehran, UTC, Tokyo, Los Angeles, UTC+14, UTC−11), linked
@@ -84,13 +92,13 @@ the sources, are identical on Windows and Linux. CI fails if the committed `dist
 
 ## Built files
 
-SHA-256 of `dist/` as built from commit `553d6778fb22d4d7787472a05d1d43dd32554cc7` (unchanged by
-later documentation-only commits). CI rebuilds on Linux and fails if the JS or CSS differ.
+SHA-256 of `dist/` as built on 2026-12-09 from `6ebed8f` plus patch 7 (not yet committed; the
+CSS is unchanged since `553d677`). CI rebuilds on Linux and fails if the JS or CSS differ.
 
 | File | SHA-256 |
 | --- | --- |
-| `mds.bs.datetimepicker.js` | `24fa03d378598a3c8b4ed1900a5dc415baec88916727687cfaf3002d92c040ed` |
-| `mds.bs.datetimepicker.js.map` | `b4398815e48f8c230b41954df4cfbb38d86643f77af7c588eb49e015196f2efb` |
+| `mds.bs.datetimepicker.js` | `30ad43d9986990aaf9451990d7f90f66c9b094aa6bd69e46bdd9e92624344611` |
+| `mds.bs.datetimepicker.js.map` | `705f191bcbd1e3173ee1770710c82485de8d793f0f0def04715c00cbd395ae3b` |
 | `mds.bs.datetimepicker.style.css` | `3a6d67d6b00a7b5381ef49755b6c3db58f39f005d0e1da258a6a254e95725838` |
 | `mds.bs.datetimepicker.style.css.map` | `1829e63a6f5018845bcfbc51f6331624954adaefcb2c0bc7edd082b8de459f5f` |
 

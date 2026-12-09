@@ -447,6 +447,8 @@ data-bs-toggle="dropdown" aria-expanded="false">
   private inLineTimer: ReturnType<typeof setTimeout> | undefined;
   private rebuildPending = false;
   private showPending = false;
+  // بستن در میانه‌ی باز شدن پاپ‌آور تا پایان انیمیشن (رویداد shown) به تعویق می‌افتد؛ رجوع به hide()
+  private hidePending = false;
   private disposed = false;
   private disposeWhenSettled = false;
   private documentEventsEnabled = false;
@@ -625,7 +627,14 @@ data-bs-toggle="dropdown" aria-expanded="false">
       this.finishDispose();
       return;
     }
-    if (this.rebuildPending) {
+    if (type == 'shown' && this.hidePending) {
+      // بستنی که در میانه‌ی باز شدن درخواست شده بود؛ بعد از پایان callback انیمیشن بوت استرپ
+      // (که پرچم hover را بعد از رویداد shown تنظیم می‌کند) اجرا می‌شود. بازسازی احتمالی بعد از hidden است
+      this.hidePending = false;
+      queueMicrotask(() => {
+        if (!this.disposed && this.phase === 'shown') this.hide();
+      });
+    } else if (this.rebuildPending) {
       this.rebuild();
     } else if (type == 'hidden' && this.showPending) {
       this.showPending = false;
@@ -1873,6 +1882,9 @@ data-bs-toggle="dropdown" aria-expanded="false">
       this.contentTimer = setTimeout(() => {
         this.contentTimer = undefined;
         if (popover !== this.bsPopover) return;
+        // تقویمی که بعد از باز شدن بسته می‌شود، محتوایش را در رویداد hidden تازه می‌کند؛ setContent روی
+        // پاپ‌آور در حال باز شدن آن را دوباره show می‌کند
+        if (this.hidePending) return;
         popover.setContent({
           '.popover-header': dtpInlineHeader,
           '.popover-body': calendarHtml
@@ -2306,7 +2318,11 @@ data-bs-toggle="dropdown" aria-expanded="false">
    */
   show(): void {
     if (this.disposed) return;
-    if (this.phase === 'showing' || this.phase === 'shown') return;
+    if (this.phase === 'showing' || this.phase === 'shown') {
+      // باز کردن دوباره در میانه‌ی باز شدن، بستن معوق را لغو می‌کند
+      this.hidePending = false;
+      return;
+    }
     if (this.phase === 'hiding') {
       // نمایش در میانه‌ی بسته شدن، پاپ‌آور تازه را با callback پایان hide از بین می‌برد؛
       // بعد از hidden نمایش داده می‌شود
@@ -2321,6 +2337,14 @@ data-bs-toggle="dropdown" aria-expanded="false">
    */
   hide(): void {
     this.showPending = false;
+    // Popover بوت استرپ در پایان انیمیشن باز شدن، پرچم hover خود را false می‌کند. اگر hide در میانه‌ی
+    // همان انیمیشن (مثلا با انتخاب روز در حال باز شدن) اجرا شود، آن پرچم false می‌ماند و دفعه‌ی بعد
+    // تقویم بلافاصله بعد از باز شدن خودش را می‌بندد؛ پس بستن تا پایان باز شدن صبر می‌کند
+    if (this.bsPopover != null && this.phase === 'showing') {
+      this.hidePending = true;
+      return;
+    }
+    this.hidePending = false;
     this.bsModal?.hide();
     this.bsPopover?.hide();
   }
@@ -2382,6 +2406,7 @@ data-bs-toggle="dropdown" aria-expanded="false">
     }
     this.rebuildPending = false;
     this.showPending = false;
+    this.hidePending = false;
     MdsPersianDateTimePickerData.remove(this.guid);
     this.element.removeEventListener('keydown', this.keydownEvent);
     if (this.phase === 'showing' || this.phase === 'hiding') {
