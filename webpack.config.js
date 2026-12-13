@@ -60,7 +60,6 @@ module.exports = (env, argv) => {
       clean: true
     },
     target: 'web',
-    ...(env.WEBPACK_SERVE ? {} : { watch: true }),
     devServer: {
       hot: true,
       static: {
