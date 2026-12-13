@@ -614,8 +614,13 @@ data-bs-toggle="dropdown" aria-expanded="false">
     }
     this.offcanvasElement?.removeEventListener('hide.bs.offcanvas', this.dialogHideEvent);
     this.offcanvasElement = null;
-    if (this.bsPopover != null)
+    if (this.bsPopover != null) {
+      // Popover.dispose() روی پاپ‌آور باز، tip را حذف می‌کند ولی aria-describedby را روی المان باقی می‌گذارد
+      const describedBy = this.element.getAttribute('aria-describedby');
       this.bsPopover.dispose();
+      if (describedBy && this.element.getAttribute('aria-describedby') === describedBy && document.getElementById(describedBy) == null)
+        this.element.removeAttribute('aria-describedby');
+    }
     if (this.bsModal != null)
       this.bsModal.dispose();
     // مدالی که از حالت modalMode قبلی مانده (مثلا بعد از updateOptions({ modalMode: false }))
@@ -1170,31 +1175,22 @@ data-bs-toggle="dropdown" aria-expanded="false">
   private static setSelectedData(setting: MdsPersianDateTimePickerSetting): void {
     const targetTextElement = setting.targetTextSelector ? document.querySelector(setting.targetTextSelector) : undefined;
     const targetDateElement = setting.targetDateSelector ? document.querySelector(setting.targetDateSelector) : undefined;
-    const changeEvent = new Event('change');
-    if (targetTextElement != undefined) {
-      const dateTimeTextFormat = this.getSelectedDateTimeTextFormatted(setting);
-      switch (targetTextElement.tagName.toLowerCase()) {
-        case 'input':
-          (<any>targetTextElement).value = dateTimeTextFormat;
-          break;
-        default:
-          targetTextElement.innerHTML = dateTimeTextFormat;
-          break;
-      }
-      targetTextElement.dispatchEvent(changeEvent);
-    }
-    if (targetDateElement != undefined) {
-      const dateTimeFormat = this.toEnglishNumber(this.getSelectedDateFormatted(setting));
-      switch (targetDateElement.tagName.toLowerCase()) {
-        case 'input':
-          (<any>targetDateElement).value = dateTimeFormat;
-          break;
-        default:
-          targetDateElement.innerHTML = dateTimeFormat;
-          break;
-      }
-      targetDateElement.dispatchEvent(changeEvent);
-    }
+    // رویداد change فقط وقتی مقدار واقعا عوض شده است ارسال می‌شود؛ قبلا هر بار ساخته شدن دوباره‌ی تقویم
+    // (مثلا updateOptions) یا ثبت دوباره‌ی همان ساعت هم change می‌فرستاد
+    const setValue = (targetElement: Element, value: string): void => {
+      const isInput = targetElement.tagName.toLowerCase() == 'input';
+      const previousValue = isInput ? (<any>targetElement).value : targetElement.innerHTML;
+      if (isInput)
+        (<any>targetElement).value = value;
+      else
+        targetElement.innerHTML = value;
+      if (previousValue !== (isInput ? (<any>targetElement).value : targetElement.innerHTML))
+        targetElement.dispatchEvent(new Event('change'));
+    };
+    if (targetTextElement != undefined)
+      setValue(targetTextElement, this.getSelectedDateTimeTextFormatted(setting));
+    if (targetDateElement != undefined)
+      setValue(targetDateElement, this.toEnglishNumber(this.getSelectedDateFormatted(setting)));
   }
   private getPopover(element: Element): Element | null {
     let popoverId = element.getAttribute('aria-describedby');
@@ -2445,7 +2441,7 @@ data-bs-toggle="dropdown" aria-expanded="false">
    * مخفی یا نمایش تقویم
    */
   toggle(): void {
-    if (this.bsPopover == null) return;
+    if (this.bsPopover == null && this.bsModal == null) return;
     if (this.phase === 'showing' || this.phase === 'shown')
       this.hide();
     else
@@ -3131,16 +3127,18 @@ export class MdsPersianTimePicker {
   }
   private commitTimeValue(value: string): void {
     if (this.setting.disabled) return;
+    // ماسک ساعت، مقدار را با تایپ رقم چهارم و دوباره در blur ثبت می‌کند؛ onChange فقط برای مقدار تازه صدا زده می‌شود
+    const changed = value !== MdsPersianTimePicker.formatValue(this.setting.value);
     if (value === '') {
       this.setting.value = null;
-      this.setting.onChange(null);
+      if (changed) this.setting.onChange(null);
       return;
     }
     if (!MdsPersianDateTimePicker.isValidHourMinute(value)) return;
     this.setting.value = value;
     const hour = Number(value.substr(0, 2));
     const minute = Number(value.substr(3, 2));
-    this.setting.onChange(hour * 100 + minute);
+    if (changed) this.setting.onChange(hour * 100 + minute);
     if (this.setting.groupId)
       MdsPersianTimePicker.getLinkedDatePickerInstance(this.setting.groupId)?.setTime(hour, minute);
   }
