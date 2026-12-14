@@ -19,8 +19,8 @@
     "url": "https://github.com/Mds92/MD.BootstrapPersianDateTimePicker"
   },
   "repository": {
-    "type": "public",
-    "url": "https://github.com/Mds92/MD.BootstrapPersianDateTimePicker"
+    "type": "git",
+    "url": "git+https://github.com/Mds92/MD.BootstrapPersianDateTimePicker.git"
   },
   "homepage": "https://github.com/Mds92/MD.BootstrapPersianDateTimePicker",
   "dependencies": {
