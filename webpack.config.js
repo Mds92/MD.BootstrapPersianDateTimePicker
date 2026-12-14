@@ -89,7 +89,7 @@ module.exports = (env, argv) => {
         banner: `
 Bootstrap 5+ Persian Date Time Picker
 https://github.com/Mds92/MD.BootstrapPersianDateTimePicker
-version : 4.4.0
+version : 5.1.0
 Written By Mohammad Dayyan, Mordad 1397 - 1404
 mds_soft@yahoo.com - @mds1401
       `
